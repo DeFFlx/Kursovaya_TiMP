@@ -1,0 +1,562 @@
+{
+  "info": {
+    "name": "Мастерская кода · локальная проверка",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Запускайте по порядку. В локальном окружении задайте demoPassword. Отключите переход по редиректам для коллекции. Для HTTPS доверяйте только локальному тестовому узлу."
+  },
+  "variable": [
+    {
+      "key": "base",
+      "value": "https://127.0.0.1:5052"
+    },
+    {
+      "key": "lab",
+      "value": "1"
+    }
+  ],
+  "item": [
+    {
+      "name": "Форма входа",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Referer",
+            "value": "{{base}}/"
+          }
+        ],
+        "url": "{{base}}/login"
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.collectionVariables.set(\"csrf\",pm.response.text().match(/name=\"csrf_token\" value=\"([^\"]+)\"/)[1]);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Вход студента",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Referer",
+            "value": "{{base}}/"
+          }
+        ],
+        "url": "{{base}}/login",
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "csrf_token",
+              "value": "{{csrf}}",
+              "type": "text"
+            },
+            {
+              "key": "login",
+              "value": "student",
+              "type": "text"
+            },
+            {
+              "key": "password",
+              "value": "{{demoPassword}}",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 303\", () => pm.response.to.have.status(303));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Кабинет",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Referer",
+            "value": "{{base}}/"
+          }
+        ],
+        "url": "{{base}}/me"
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.collectionVariables.set(\"csrf\",pm.response.text().match(/name=\"csrf_token\" value=\"([^\"]+)\"/)[1]);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Журнал закрыт студенту",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Referer",
+            "value": "{{base}}/"
+          }
+        ],
+        "url": "{{base}}/events"
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Без токена",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Referer",
+            "value": "{{base}}/"
+          }
+        ],
+        "url": "{{base}}/lab/{{lab}}",
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "csrf_token",
+              "value": "",
+              "type": "text"
+            },
+            {
+              "key": "code",
+              "value": "print(5)",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Условие",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Referer",
+            "value": "{{base}}/"
+          }
+        ],
+        "url": "{{base}}/lab/{{lab}}"
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.collectionVariables.set(\"csrf\",pm.response.text().match(/name=\"csrf_token\" value=\"([^\"]+)\"/)[1]);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Сдача",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Referer",
+            "value": "{{base}}/"
+          }
+        ],
+        "url": "{{base}}/lab/{{lab}}",
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "csrf_token",
+              "value": "{{csrf}}",
+              "type": "text"
+            },
+            {
+              "key": "code",
+              "value": "print(sum(map(int,input().split())))",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 303\", () => pm.response.to.have.status(303));",
+              "pm.collectionVariables.set(\"attempt\",pm.response.headers.get(\"Location\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Результат",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Referer",
+            "value": "{{base}}/"
+          }
+        ],
+        "url": "{{base}}{{attempt}}"
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Оценивание закрыто",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Referer",
+            "value": "{{base}}/"
+          }
+        ],
+        "url": "{{base}}{{attempt}}/grade",
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "csrf_token",
+              "value": "{{csrf}}",
+              "type": "text"
+            },
+            {
+              "key": "mark",
+              "value": "5",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Выход",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Referer",
+            "value": "{{base}}/"
+          }
+        ],
+        "url": "{{base}}/logout",
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "csrf_token",
+              "value": "{{csrf}}",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 303\", () => pm.response.to.have.status(303));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Кабинет после выхода",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Referer",
+            "value": "{{base}}/"
+          }
+        ],
+        "url": "{{base}}/me"
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Форма администратора",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Referer",
+            "value": "{{base}}/"
+          }
+        ],
+        "url": "{{base}}/login"
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.collectionVariables.set(\"csrf\",pm.response.text().match(/name=\"csrf_token\" value=\"([^\"]+)\"/)[1]);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Вход администратора",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Referer",
+            "value": "{{base}}/"
+          }
+        ],
+        "url": "{{base}}/login",
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "csrf_token",
+              "value": "{{csrf}}",
+              "type": "text"
+            },
+            {
+              "key": "login",
+              "value": "admin",
+              "type": "text"
+            },
+            {
+              "key": "password",
+              "value": "{{demoPassword}}",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 303\", () => pm.response.to.have.status(303));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Аналитика",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Referer",
+            "value": "{{base}}/"
+          }
+        ],
+        "url": "{{base}}/stats"
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.collectionVariables.set(\"csrf\",pm.response.text().match(/name=\"csrf_token\" value=\"([^\"]+)\"/)[1]);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Аудит",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Referer",
+            "value": "{{base}}/"
+          }
+        ],
+        "url": "{{base}}/events"
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Выход администратора",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Referer",
+            "value": "{{base}}/"
+          }
+        ],
+        "url": "{{base}}/logout",
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "csrf_token",
+              "value": "{{csrf}}",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 303\", () => pm.response.to.have.status(303));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

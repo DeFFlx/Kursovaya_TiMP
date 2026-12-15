@@ -9,7 +9,7 @@ try {
         Invoke-Checked $base -m venv .venv
     }
     Invoke-Checked $Py config_init.py
-    Invoke-Checked $Py -m pip install --disable-pip-version-check -r requirements.txt
+    Invoke-Checked $Py -m pip install --disable-pip-version-check -r requirements.lock
     Invoke-Checked $Py -m pip check
     $vendor = Join-Path $PSScriptRoot 'app\static\vendor'
     [IO.Directory]::CreateDirectory($vendor) | Out-Null
@@ -23,6 +23,8 @@ try {
     }
     Assert-Docker
     Invoke-Checked docker compose up -d --wait db
-    Invoke-Checked docker pull python:3.12-alpine
+    docker image inspect python:3.12-alpine --format '{{.Id}}'  | Out-Null
+    if ($LASTEXITCODE -ne 0) { Invoke-Checked docker pull python:3.12-alpine }
     Write-Host 'Зависимости и PostgreSQL готовы.'
 } finally { Stop-Transcript | Out-Null }
+

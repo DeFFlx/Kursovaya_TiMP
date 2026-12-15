@@ -1,0 +1,16 @@
+{% extends 'base.html' %}{% block content %}
+<small>{{lab.course.title}}</small><h1>{{lab.title}}</h1>
+<div class="grid"><article><h3>Условие</h3><p class="preserve">{{lab.prompt}}</p>
+<p>Тестов — {{lab.cases|length}}. Ввод через input(), вывод через print(). Подсказки перед ответом выводить не нужно.</p>
+<a href="/history?lab={{lab.id}}">История сдач →</a></article>
+<article>{% if kind=='student' %}
+{% if lab.cases and not lab.course.archived %}<form method="post">{{token()}}
+<label>Решение на Python 3.12<textarea class="editor" rows="9" name="code" spellcheck="false" required placeholder="# Введите решение"></textarea></label>
+<p>16 КиБ кода · 5 с на запуск · 64 МиБ памяти</p><button>Отправить на проверку</button></form>
+{% else %}Приём решений закрыт.{% endif %}
+{% else %}
+{% if not locked %}<div class="rowline"><a href="/lab/{{lab.id}}/edit">Изменить условие</a><a href="/lab/{{lab.id}}/case">+ Тест</a></div>
+{% else %}<p>После первой сдачи условие и тесты зафиксированы.</p>{% endif %}
+{% for c in lab.cases %}<h3>Тест {{loop.index}}</h3><pre>{{c.stdin}} → {{c.expected}}</pre>
+{% if not locked %}<form method="post" action="/case/{{c.id}}/delete">{{token()}}<a href="/case/{{c.id}}/edit">Изменить</a> <button class="light">Удалить</button></form>{% endif %}{% endfor %}
+{% endif %}</article></div>{% endblock %}

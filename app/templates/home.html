@@ -1,0 +1,21 @@
+{% extends 'base.html' %}{% block content %}
+<section class="hero">
+<div><small>{{labels[kind] if profile else "КУРСЫ ПРОГРАММИРОВАНИЯ"}}</small>
+<h1>{{user.login if profile else 'Практикум Python'}}</h1>
+<p>{% if profile %}{{phone or 'Личный кабинет'}}{% else %}Выберите тему, решите задачу и проверьте программу на тестах.{% endif %}</p>
+{% if kind=='guest' %}<a class="button" href="/login">Начать занятия →</a>{% elif kind!='student' %}<a class="button" href="/course/new">+ Создать курс</a>{% elif profile %}<a class="button" href="/courses">Все курсы →</a>{% endif %}</div>
+<pre aria-hidden="true"><em>01</em>   def solve(a, b):
+<em>02</em>       return a + b
+<em>03</em>   print(solve(2, 3))
+<i>     → 5</i></pre></section>
+<h2>{{'Мои курсы' if profile else 'Каталог курсов'}}</h2>
+<div class="grid">{% for c in courses %}
+<article><small>КУРС {{'%02d'|format(c.id)}} {% if c.archived %} · АРХИВ{% endif %}</small>
+<h3>{{c.title}}</h3><p>{{c.description}}</p>
+{% if kind=='student' and not profile %}<form method="post" action="/course/{{c.id}}/join">{{token()}}<button>Записаться и открыть</button></form>
+{% elif kind=='guest' %}<a href="/register">Зарегистрироваться →</a>
+{% else %}
+{% for lab in c.labs %}<a class="line" href="/lab/{{lab.id}}">{{loop.index}}. {{lab.title}} ↗</a>{% else %}<p>Заданий пока нет.</p>{% endfor %}
+{% if kind!='student' %}<div class="rowline"><a href="/course/{{c.id}}/new">+ Работа</a><a href="/course/{{c.id}}/edit">Настройки</a></div>{% endif %}
+{% endif %}</article>{% else %}<p>Пока нет курсов. Откройте каталог.</p>{% endfor %}</div>
+{% endblock %}

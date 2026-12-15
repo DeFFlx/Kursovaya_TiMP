@@ -1,0 +1,10 @@
+{% extends 'base.html' %}{% block content %}
+<article class="narrow"><small>МАСТЕРСКАЯ КОДА</small>
+<h1>{{'Регистрация' if register else 'Вход'}}</h1>
+{% if failed %}<p role="alert">Вход не выполнен. Проверьте данные или обратитесь к администратору.</p>{% endif %}
+<form method="post">{{token()}}
+<label>Логин<input name="login" required maxlength="32" pattern="[A-Za-z][A-Za-z0-9_]{2,31}" autocomplete="username"></label>
+{% if register %}<p>3–32 символа. Начните с латинской буквы. Допускаются цифры и нижнее подчёркивание.</p>
+<label>Телефон (необязательно)<input name="phone" placeholder="+7…" pattern="[+]?[0-9]{10,15}"></label>{% endif %}
+<label>Пароль{{' · от 10 символов' if register}}<input type="password" name="password" required minlength="10" maxlength="128" autocomplete="{{'new-password' if register else 'current-password'}}"></label>
+<button>{{'Создать аккаунт студента' if register else 'Войти'}}</button></form></article>{% endblock %}

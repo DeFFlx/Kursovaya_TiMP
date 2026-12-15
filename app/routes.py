@@ -177,7 +177,7 @@ def edit_course(key=None):
         db.session.add(course)
         db.session.flush()
         return save("course.save", course.id, "/me")
-    return page("edit.html", kind="course", obj=course, teachers=teachers)
+    return page("edit.html", kind_item="course", obj=course, teachers=teachers)
 
 
 @bp.post("/course/<int:key>/join")
@@ -215,7 +215,7 @@ def edit_lab(key):
         db.session.add(lab)
         db.session.flush()
         return save("lab.save", lab.id, f"/lab/{lab.id}")
-    return page("edit.html", obj=lab, kind="lab")
+    return page("edit.html", obj=lab, kind_item="lab")
 
 
 @bp.route("/lab/<int:key>/case", methods=["GET", "POST"])
@@ -234,7 +234,7 @@ def edit_case(key):
         db.session.add(item)
         db.session.flush()
         return save("case.save", item.id, f"/lab/{lab.id}")
-    return page("edit.html", obj=item, kind="case")
+    return page("edit.html", obj=item, kind_item="case")
 
 
 @bp.post("/case/<int:key>/delete")
@@ -375,3 +375,4 @@ def stats():
               ("Сдачи по дням · UTC", grouped(day, q))]
     return page("stats.html", courses=courses.all(), labs=labs.all(), total=total,
                 students=students, avg=round(avg, 2) if avg is not None else "—", charts=charts)
+

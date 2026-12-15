@@ -1,0 +1,3 @@
+{% extends 'base.html' %}{% block content %}<h1>{{'Оценки' if request.path=='/grades' else 'История сдач'}}</h1><article>
+<table><tr><th>Попытка</th><th>Студент</th><th>Задание</th><th>Дата · UTC</th><th>Проверка</th><th>Оценка</th></tr>
+{% for s in items %}<tr><td><a href="/attempt/{{s.id}}">№ {{s.id}} ↗</a>{{' · демо' if s.synthetic}}</td><td>{{s.student.login}}</td><td>{{s.lab.title}}</td><td>{{s.created.strftime('%d.%m.%Y %H:%M')}}</td><td>{{labels[s.status]}}</td><td>{{s.grade.mark if s.grade else '—'}}</td></tr>{% else %}<tr><td colspan="6">Записей пока нет.</td></tr>{% endfor %}</table></article>{% endblock %}

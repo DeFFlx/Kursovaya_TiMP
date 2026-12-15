@@ -1,0 +1,13 @@
+{% extends 'base.html' %}{% block content %}
+<small>СДАЧА № {{item.id}} · {{item.student.login}} {{' · СИНТЕТИЧЕСКИЙ ПРИМЕР' if item.synthetic}}</small><h1>{{item.lab.title}}</h1>
+<div class="grid"><article><h3>Код решения</h3><pre class="editor">{{item.code}}</pre><a href="/lab/{{item.lab_id}}">К заданию →</a></article>
+<article><small>АВТОМАТИЧЕСКАЯ ПРОВЕРКА</small><h2 id="verdict" data-status="{{item.status}}">{{labels[item.status]}}</h2>
+{% if item.status in ['running','queued'] %}<p id="poll">Страница обновится автоматически.</p>
+{% elif item.status=='infra' %}<p>Проверка не завершена. Обратитесь к преподавателю.</p>
+{% else %}<p>Пройдено {{passed}} из {{item.results|length}} · {{(100*passed/[item.results|length,1]|max)|round|int}}%</p>
+{% for r in item.results %}<div class="line">Тест {{loop.index}}　{{labels[r.verdict]}}</div>{% endfor %}{% endif %}
+<h3>Оценка · {{item.grade.mark if item.grade else 'не выставлена'}}</h3>
+{% if item.grade %}<p>{{item.grade.comment}}</p>{% endif %}
+{% if kind=='teacher' and item.status not in ['queued','running','infra'] %}
+<form method="post" action="/attempt/{{item.id}}/grade">{{token()}}<label>Баллы от 2 до 5<input name="mark" type="number" min="2" max="5" required value="{{item.grade.mark if item.grade}}"></label>
+<label>Комментарий<textarea name="comment">{{item.grade.comment if item.grade}}</textarea></label><button>Сохранить оценку</button></form>{% endif %}</article></div>{% endblock %}

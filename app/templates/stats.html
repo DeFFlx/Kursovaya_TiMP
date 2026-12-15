@@ -1,0 +1,7 @@
+{% extends 'base.html' %}{% block content %}<small>{{'ВСЕ КУРСЫ' if kind=='admin' else 'МОИ КУРСЫ'}}</small><h1>Аналитика сдач</h1>
+<form class="rowline filters">
+{% for n,t,options in [('course','Курс',courses),('lab','Работа',labs)] %}<label>{{t}}<select name="{{n}}"><option value="">Все</option>{% for x in options %}<option value="{{x.id}}" {{'selected' if request.args.get(n)==x.id|string}}>{{x.title}}</option>{% endfor %}</select></label>{% endfor %}
+<label>С<input type="date" name="since" value="{{request.args.get('since','')}}"></label><label>По<input type="date" name="until" value="{{request.args.get('until','')}}"></label><button>Применить</button><a href="/stats">Сбросить</a></form>
+<div class="rowline metrics">{% for t,v in [('Всего сдач',total),('Студентов со сдачами',students),('Средняя оценка',avg)] %}<article><small>{{t}}</small><h2>{{v}}</h2></article>{% endfor %}</div>
+<div class="grid">{% for title,data in charts %}<article class="{{'wide' if loop.last}}"><h3>{{title}}</h3>
+{% if data %}<div class="plot"><canvas data-values='{{data|tojson}}'></canvas></div>{% else %}Нет данных за период{% endif %}</article>{% endfor %}</div>{% endblock %}

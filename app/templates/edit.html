@@ -1,0 +1,13 @@
+{% extends 'base.html' %}{% block content %}<article class="narrow">
+<h1>{{ {'course':'Курс','lab':'Лабораторная работа','case':'Тестовый пример'}[kind_item]}}</h1>
+<form method="post">{{token()}}
+{% if kind_item!='case' %}<label>Название<input name="title" value="{{obj.title or ''}}" required></label>{% endif %}
+{% if kind_item=='course' %}
+<label>Описание<textarea name="description" required>{{obj.description or ''}}</textarea></label>
+{% if user.kind=='admin' %}<label>Преподаватель<select name="teacher" required>{% for u in teachers %}<option value="{{u.id}}" {{'selected' if obj.teacher_id==u.id}}>{{u.login}}</option>{% endfor %}</select></label>{% endif %}
+<label><input type="checkbox" name="archived" {{'checked' if obj.archived}}> Архивировать и закрыть приём</label>
+{% elif kind_item=='lab' %}<label>Условие и формат данных<textarea name="prompt" required>{{obj.prompt or ''}}</textarea></label>
+{% else %}<label>Стандартный ввод<textarea name="stdin">{{obj.stdin or ''}}</textarea></label>
+<label>Ожидаемый вывод<textarea name="expected">{{obj.expected or ''}}</textarea></label>{% endif %}
+<button>Сохранить</button></form></article>{% endblock %}
+

@@ -1,0 +1,4 @@
+{% extends 'base.html' %}{% block content %}<h1>Участники</h1><p>Смена роли доступна до записи на курс, назначения курса или оценивания. Сохранение завершает сеансы пользователя.</p><article>
+{% for u in users %}<form class="rowline line" method="post" action="/admin/{{u.id}}">{{token()}}<strong>№ {{u.id}} · {{u.login}}</strong>
+{% if u.id!=user.id %}<select name="role" aria-label="Роль">{% for r in ('student','teacher','admin') %}<option value="{{r}}" {{'selected' if r==u.kind}}>{{labels[r]}}</option>{% endfor %}</select>
+<label><input name="blocked" type="checkbox" {{'checked' if u.blocked}}> Блокировка</label><button class="light">Сохранить</button>{% else %}Текущий аккаунт{% endif %}</form>{% endfor %}</article>{% endblock %}

@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Мастерская кода · Python</title>
+<link rel="stylesheet" href="/static/vendor/bootstrap.min.css">
+<link rel="stylesheet" href="/static/site.css">
+<script defer src="/static/vendor/chart.umd.js"></script><script defer src="/static/site.js"></script>
+</head><body>
+{% macro token() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}
+{% set user=current_user %}{% set kind=user.kind if user.is_authenticated else 'guest' %}
+<header><nav><a href="/" class="brand"><b>&lt;/&gt;</b> Мастерская кода</a>
+<a href="/courses">Курсы</a>
+{% if kind=='guest' %}<a class="push" href="/login">Войти</a><a class="button" href="/register">Регистрация</a>
+{% else %}<a href="/me">Кабинет</a><a href="/history">Сдачи</a><a href="/grades">Оценки</a>
+{% if kind!='student' %}<a href="/stats">Аналитика</a>{% endif %}
+{% if kind=='admin' %}<a href="/admin">Участники</a><a href="/events">Журнал</a>{% endif %}
+<form class="push" method="post" action="/logout">{{token()}}<button class="light">Выйти</button></form>
+{% endif %}</nav></header>
+<main>{% block content %}{% endblock %}
+{% if items is defined %}
+<div class="rowline">{% if items.has_prev %}<a href="{{ url_for(request.endpoint, page=items.prev_num,lab=request.args.get('lab')) }}">← Назад</a>{% endif %}
+<span>Страница {{items.page}} из {{[items.pages,1]|max}}</span>
+{% if items.has_next %}<a href="{{ url_for(request.endpoint, page=items.next_num,lab=request.args.get('lab')) }}">Дальше →</a>{% endif %}</div>{% endif %}
+</main><footer>Мастерская кода　 /　 Python 3.12　 ·　 Учебная среда</footer></body></html>
