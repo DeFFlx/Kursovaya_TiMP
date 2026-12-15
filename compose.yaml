@@ -1,0 +1,19 @@
+name: timp-lab52
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: lab52
+      POSTGRES_USER: lab52
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lab52 -d lab52"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+volumes:
+  pgdata: {}

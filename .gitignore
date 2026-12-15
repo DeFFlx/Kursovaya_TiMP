@@ -1,0 +1,16 @@
+.env
+.venv/
+.run/
+logs/
+__pycache__/
+.pytest_cache/
+*.pyc
+.idea/
+*.pem
+*.key
+*.log
+app/static/vendor/
+*.local.*
+*.xml
+*.png
+*.zip
