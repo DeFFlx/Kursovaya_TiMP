@@ -70,9 +70,14 @@ def generate():
     labs = [Lab.query.join(Course).join(User).filter(
         Lab.title == t, User.login == ("teacher" if i < 2 else "mentor")).order_by(Lab.id).first()
         for i, (t, *_rest) in enumerate(PROBLEMS)]
+    if any(not user or user.kind != "student" for user in students):
+        raise click.ClickException("Demo roles changed")
     if not all(labs) or any([(c.stdin, c.expected) for c in lab.cases] !=
                              [(v+"\n", a) for v, a in PROBLEMS[i][2]] for i, lab in enumerate(labs)):
         raise click.ClickException("Demo assignments changed")
+    enrolled = {(e.student_id, e.course_id) for e in Enrollment.query.all()}
+    if not all((u.id, lab.course_id) in enrolled for u in students for lab in labs):
+        raise click.ClickException("Demo enrollments changed")
     base = now() - timedelta(days=60)
     attempts, outcomes, grades = [], [], []
     for i in range(5000):

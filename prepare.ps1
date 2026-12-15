@@ -13,6 +13,10 @@ try {
     Invoke-Checked $Py -m pip check
     $vendor = Join-Path $PSScriptRoot 'app\static\vendor'
     [IO.Directory]::CreateDirectory($vendor) | Out-Null
+    $digests = @{
+        'bootstrap.min.css'='D85327D99C7A3EE1F9B5D0500D1370ACEA3AD2DB39C163C2F51F232BAEDBDEDE'
+        'chart.umd.js'='DE315773454B6076B63990BFA05CE5155A37F71992C87D7BB5F9A2EA698697EF'
+    }
     foreach ($asset in @('chart.js@4.4.9/dist/chart.umd.js','bootstrap@5.3.8/dist/css/bootstrap.min.css')) {
         $file = Join-Path $vendor (Split-Path $asset -Leaf)
         if (!(Test-Path -LiteralPath $file)) {
@@ -20,6 +24,8 @@ try {
             if ((Get-Item -LiteralPath "$file.part").Length -lt 100000) {throw "Ошибка загрузки $asset"}
             Move-Item -LiteralPath "$file.part" -Destination $file
         }
+        $hash = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash
+        if ($hash -ne $digests[(Split-Path $file -Leaf)]) {throw "Контрольная сумма не совпадает. Проверьте $file"}
     }
     Assert-Docker
     Invoke-Checked docker compose up -d --wait db

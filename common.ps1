@@ -5,7 +5,8 @@ $Py = Join-Path $PSScriptRoot '.venv\Scripts\python.exe'
 $Logs = Join-Path $PSScriptRoot 'logs'
 [IO.Directory]::CreateDirectory($Logs) | Out-Null
 function Invoke-Checked {
-    param([string]$Tool, [Parameter(ValueFromRemainingArguments=$true)][string[]]$Params)
+    $Tool = $args[0]
+    $Params = $args[1..($args.Count-1)]
     & $Tool @Params
     if ($LASTEXITCODE -ne 0) { throw "Сбой $Tool (код $LASTEXITCODE). См. журнал в logs." }
 }

@@ -8,7 +8,7 @@ from playwright.sync_api import sync_playwright
 from werkzeug.serving import make_server
 from app import create_app
 from app.models import Submission, Grade, Result, Course, Lab, db, User
-from worker import process_one
+
 
 out = Path("logs")
 app = create_app()
@@ -92,7 +92,7 @@ if __name__ == "__main__":
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
         with sync_playwright() as pw:
-            browser = pw.chromium.launch(channel="msedge", headless=True)
+            browser = pw.chromium.launch(channel="msedge", headless=True, chromium_sandbox=True)
             page = browser.new_page(ignore_https_errors=True, viewport={"width":1440,"height":1080})
             page.set_default_timeout(12000)
             capture(page)
