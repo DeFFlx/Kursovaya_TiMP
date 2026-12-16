@@ -2,12 +2,17 @@
 from pathlib import Path
 from datetime import datetime
 import shutil
+import sys
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parent
 LOGS = ROOT / "logs"
 FILES = ["tests.xml", "counts.json", "catalog.png", "cabinet.png", "submission.png",
          "result.png", "grade.png", "forbidden.png", "analytics.png", "events.png"]
+
+
+if '-TestsOnly' in sys.argv:
+    FILES = ['tests.xml', 'postman.json']
 
 
 def export():
@@ -40,7 +45,7 @@ def export():
                       "|---|---|---|", *entries])
     else:
         lines.append("Нет XML этого запуска.")
-    lines.extend(["", "Снимки и агрегаты этого запуска", ""])
+    lines.extend(["", "Дополнительные материалы запуска", ""])
     lines.extend("- " + name for name in FILES[1:] if (folder / name).exists())
     (folder / "RESULTS.md").write_text("\n".join(lines), encoding="utf-8")
     print("Evidence:", folder)

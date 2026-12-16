@@ -1,8 +1,8 @@
 ﻿. "$PSScriptRoot\common.ps1"
 Assert-Setup
-Assert-Docker
 $reply = Read-Host 'Удалить ВСЕ учебные данные проекта timp-lab52, включая ручные сдачи? Введите RESET LAB52'
 if ($reply -cne 'RESET LAB52') { Write-Host 'Отменено.'; return }
+Assert-Docker
 & "$PSScriptRoot\stop.ps1"
 Start-Transcript -Path (Join-Path $Logs 'reset.log') -Append | Out-Null
 try {

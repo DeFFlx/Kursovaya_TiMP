@@ -18,6 +18,24 @@ def command(name):
             "--ulimit", "nofile=64:64", "--log-driver=none", IMAGE]
 
 
+def remove_container(name):
+    """Reconcile automatic removal and a forced stop using actual Docker state."""
+    for delay in (0, .1, .3, .6):
+        time.sleep(delay)
+        try:
+            removed = sp.run(["docker", "rm", "-f", name], capture_output=True, timeout=3)
+            if removed.returncode == 0:
+                return
+            # --rm can already be in progress. Never infer absence from an error.
+            state = sp.run(["docker", "container", "ls", "-a", "--format", "{{.Names}}",
+                            "--filter", "name=" + name], capture_output=True, timeout=3)
+            if state.returncode == 0 and name.encode() not in state.stdout.splitlines():
+                return
+        except (OSError, sp.TimeoutExpired):
+            continue
+    raise RuntimeError("Docker did not confirm removal of " + name)
+
+
 def verdict(code, stdin, expected):
     if len(code.encode()) > 16384 or len(stdin.encode()) > 4096:
         raise ValueError("input limit")
@@ -74,10 +92,4 @@ def verdict(code, stdin, expected):
             if proc.poll() is None:
                 proc.kill()
                 proc.wait(timeout=3)
-            # --rm handles normal completion. Force removal also covers stalled runs.
-            try:
-                cleanup = sp.run(["docker", "rm", "-f", name], capture_output=True, timeout=6)
-                if cleanup.returncode and b"No such container" not in cleanup.stderr:
-                    raise RuntimeError("Docker cleanup unavailable")
-            except (OSError, sp.TimeoutExpired) as exc:
-                raise RuntimeError("Docker cleanup failed") from exc
+            remove_container(name)

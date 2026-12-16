@@ -1,4 +1,5 @@
 """Tests use a private, random PostgreSQL schema. Public tables are never truncated."""
+import json
 import os
 import re
 import uuid
@@ -160,10 +161,19 @@ def test_admin(site):
 
 
 def test_analytics(site):
+    def chart_data(response):
+        assert response.status_code == 200
+        # Jinja escapes non-ASCII text in the JSON attributes consumed by Chart.js.
+        return [json.loads(value) for value in re.findall(
+            r"<canvas data-values='([^']+)'", response.text)]
+
     t = client(site, "tutor")
-    assert "Принято" in get(t, "/stats?course=1&lab=1&since=2020-01-01").text
-    assert "Принято" not in get(t, "/stats?until=2000-01-01").text
-    assert "Принято" not in get(client(site, "other"), "/stats?course=1").text
+    charts = chart_data(get(t, "/stats?course=1&lab=1&since=2020-01-01"))
+    assert len(charts) == 2  # one ungraded submission: outcomes and timeline
+    assert charts[0] == [["Принято", 1]]
+    assert len(charts[1]) == 1 and charts[1][0][1] == 1
+    assert chart_data(get(t, "/stats?until=2000-01-01")) == []
+    assert chart_data(get(client(site, "other"), "/stats?course=1")) == []
     assert get(t, "/stats?since=invalid").status_code == 400
 
 
