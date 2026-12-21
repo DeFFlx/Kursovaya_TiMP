@@ -23,9 +23,15 @@ def digest():
 
 @login.user_loader
 def load_user(uid):
+    # Serialize writes with role changes and blocking. Read the session after
+    # taking the lock so a concurrent revocation is visible at READ COMMITTED.
+    writing = request.method == "POST"
+    if writing:
+        user = db.session.get(User, int(uid), with_for_update={"read": True})
     record = db.session.get(Session, digest())
     if record and not record.revoked and record.expires > now() and str(record.user_id) == uid:
-        user = db.session.get(User, record.user_id)
+        if not writing:
+            user = db.session.get(User, record.user_id)
         if user and not user.blocked:
             return user
     session.clear()

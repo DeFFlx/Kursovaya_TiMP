@@ -5,9 +5,10 @@ import re
 import uuid
 import pytest
 from sqlalchemy.schema import CreateSchema, DropSchema
+from sqlalchemy.exc import IntegrityError
 from app import create_app, db, box
 from app.models import (Course, Enrollment, Event, Example, Grade, Lab, Role,
-                        Session, Submission, User)
+                        Result, Session, Submission, User)
 from app.seed import init_roles, hasher
 from worker import process_one
 
@@ -173,15 +174,213 @@ def test_analytics(site):
     assert charts[0] == [["Принято", 1]]
     assert len(charts[1]) == 1 and charts[1][0][1] == 1
     assert chart_data(get(t, "/stats?until=2000-01-01")) == []
-    assert chart_data(get(client(site, "other"), "/stats?course=1")) == []
+    assert get(client(site, "other"), "/stats?course=1").status_code == 403
     assert get(t, "/stats?since=invalid").status_code == 400
 
 
 @pytest.mark.skipif(os.getenv("LIVE_JUDGE") != "1", reason="Docker required")
 def test_worker(site):
+    with site.app_context():
+        extra = Lab(title="Other", prompt="Other", course_id=1)
+        db.session.add(Example(lab=extra, stdin="2 3\n", expected="not a sum"))
+        db.session.commit()
     c = client(site, "alice")
     assert post(c, "/lab/1", code="print(sum(map(int,input().split())))").status_code == 303
     with site.app_context():
         assert process_one()
         assert db.session.get(Submission, 2).status == "ok"
+        assert [(r.submission_id, r.example_id) for r in Result.query] == [(2, 1)]
     assert "100%" in get(c, "/attempt/2").text
+
+
+def test_login_rejections_and_unblock(site):
+    invalid = "Неверный логин или пароль. Проверьте введённые данные"
+    denied = "Ваша учётная запись заблокирована. Обратитесь к администратору"
+    admin = client(site, "root")
+    alice = client(site, "alice")
+    cookie = alice.get_cookie("lab52").value
+
+    def reject(name, password, message):
+        c = site.test_client()
+        r = post(c, "/login", login=name, password=password)
+        assert r.status_code == 401 and message in r.text
+        assert (denied in r.text) == (message == denied)
+        assert password not in r.text and "$argon2" not in r.text
+        assert get(c, "/me").status_code == 401
+        return re.sub('name="csrf_token" value="[^"]+"', '', r.text)
+
+    a = reject("absent", PASSWORD, invalid)
+    assert a == reject("alice", "wrong-pass", invalid)
+    assert post(admin, "/admin/4", role="student", blocked="on").status_code == 303
+    assert get(alice, "/me").status_code == 401
+    assert a == reject("alice", "wrong-pass", invalid)
+    reject("alice", PASSWORD, denied)
+    assert post(admin, "/admin/4", role="student").status_code == 303
+    alice.set_cookie("lab52", cookie)
+    assert get(alice, "/me").status_code == 401
+    assert get(client(site, "alice"), "/me").status_code == 200
+    with site.app_context():
+        failed = Event.query.filter(Event.action.like("login.failed%")).all()
+        assert [e.action for e in sorted(failed, key=lambda e: e.id)] == [
+            "login.failed", "login.failed", "login.failed", "login.failed.blocked"]
+        assert all(e.actor_id is None and e.target is None for e in failed)
+        assert Session.query.filter_by(user_id=4, revoked=False).count() == 1
+
+
+def test_stats_scope(site):
+    with site.app_context():
+        db.session.add(Course(title="Empty", description="empty", teacher_id=3))
+        db.session.add(Course(title="Another", description="empty", teacher_id=3))
+        db.session.flush()
+        db.session.add(Lab(title="Local", prompt="text", course_id=2))
+        db.session.commit()
+    other = client(site, "other")
+    for args in ("course=1", "lab=1", "course=1&lab=1&since=&until=",
+                 "course=2&lab=1", "course=1&lab=2"):
+        r = get(other, "/stats?" + args)
+        assert r.status_code == 403
+        assert all(s not in r.text for s in ("Test", "Sum", "<canvas", "data-values", "Всего сдач"))
+    for args in ("course=2", "lab=2", "course=2&lab=2", ""):
+        r = get(other, "/stats?" + args)
+        assert r.status_code == 200 and "<h2>0</h2>" in r.text
+        assert "<canvas" not in r.text and "Test" not in r.text
+    for args in ("course=3&lab=2", "course=-1", "lab=x", "course=0",
+                 "course=2&course=1", "lab=&lab=1", "course=1234567890123"):
+        assert get(other, "/stats?" + args).status_code == 400
+    for args in ("course=999", "lab=999"):
+        assert get(other, "/stats?" + args).status_code == 404
+    admin = client(site, "root")
+    assert get(admin, "/stats?course=1&lab=2").status_code == 400
+    assert get(admin, "/stats?course=2").status_code == 200
+    assert "<canvas" in get(admin, "/stats?lab=1").text
+
+
+def test_roles_reassignment_and_grades(site):
+    admin, old, new = (client(site, n) for n in ("root", "tutor", "bob"))
+    assert post(old, "/attempt/1/grade", mark="4", comment="Kept").status_code == 303
+    assert post(admin, "/admin/4", role="teacher").status_code == 409
+    assert post(admin, "/admin/2", role="student").status_code == 409
+    assert post(admin, "/admin/5", role="teacher").status_code == 303
+    assert get(new, "/me").status_code == 401
+    new = client(site, "bob")
+    html = get(new, "/me").text
+    assert "/course/new" in html and "Создайте" in html
+    assert post(new, "/course/new", title="Mine", description="New").status_code == 303
+    def assign(uid):
+        return post(admin, "/course/1/edit", teacher=str(uid), title="Test", description="Demo")
+    assert assign(4).status_code == 400
+    assert assign(5).status_code == 303
+    assert get(old, "/stats?course=1").status_code == 403
+    assert post(old, "/attempt/1/grade", mark="2").status_code == 403
+    assert get(new, "/stats?course=1").status_code == 200
+    assert post(admin, "/admin/2", role="student").status_code == 409
+    with site.app_context():
+        g = Grade.query.one()
+        assert (g.mark, g.teacher_id, g.comment) == (4, 2, "Kept")
+        assert Enrollment.query.count() == Submission.query.count() == 1
+    html = get(admin, "/admin").text
+    for uid in (2, 4, 5):
+        row = html.split(f'action="/admin/{uid}"')[1].split('</form>')[0]
+        assert 'disabled' in row and 'name="blocked"' in row
+    assert post(new, "/attempt/1/grade", mark="5").status_code == 303
+    with site.app_context():
+        assert Grade.query.one().teacher_id == 5
+
+
+def test_frozen_assignment_and_membership(site):
+    tutor, bob, alice = (client(site, n) for n in ("tutor", "bob", "alice"))
+    for url, form in [("/lab/1/edit", dict(title="changed", prompt="changed")),
+                      ("/lab/1/case", dict(expected="0")), ("/case/1/edit", dict(expected="0")),
+                      ("/case/1/delete", {})]:
+        assert post(tutor, url, **form).status_code == 409
+    assert post(bob, "/lab/1", code="print(5)", student_id="4").status_code == 403
+    assert post(tutor, "/lab/1", code="print(5)").status_code == 403
+    assert post(tutor, "/course/1/edit", title="T", description="D", archived="on").status_code == 303
+    assert post(bob, "/course/1/join").status_code == 403
+    assert post(alice, "/lab/1", code="print(5)").status_code == 403
+    with site.app_context():
+        assert Submission.query.count() == 1
+        assert Lab.query.one().title == "Sum" and Example.query.one().expected == "5"
+
+
+def test_competing_changes(site):
+    # A second transaction tries to change the decision inputs at the exact
+    # point between authorization and INSERT. It always rolls back.
+    from sqlalchemy import event
+    from sqlalchemy.exc import OperationalError
+    from sqlalchemy.orm import Session as OrmSession
+    attempts = []
+
+    def competing(session, context, instances):
+        for obj in session.new:
+            if isinstance(obj, Enrollment):
+                sql = "UPDATE account SET role_id=2 WHERE id=5"
+            elif isinstance(obj, Grade):
+                sql = "UPDATE course SET teacher_id=3 WHERE id=1"
+            elif isinstance(obj, Submission):
+                sql = "DELETE FROM enrollment WHERE student_id=4 AND course_id=1"
+            else:
+                continue
+            with db.engine.connect() as conn:
+                conn.exec_driver_sql("SET LOCAL lock_timeout='150ms'")
+                try:
+                    assert conn.exec_driver_sql(sql).rowcount == 1
+                except OperationalError as e:
+                    assert e.orig.pgcode == "55P03"
+                    attempts.append(True)
+                else:
+                    attempts.append(False)
+
+    bob, tutor, alice = (client(site, n) for n in ("bob", "tutor", "alice"))
+    event.listen(OrmSession, "before_flush", competing)
+    try:
+        assert post(bob, "/course/1/join").status_code == 303
+        assert post(tutor, "/attempt/1/grade", mark="4").status_code == 303
+        assert post(alice, "/lab/1", code="print(5)").status_code == 303
+    finally:
+        event.remove(OrmSession, "before_flush", competing)
+    assert attempts == [True, True, True]
+
+
+def test_postgres_constraints(site):
+    with site.app_context():
+        db.session.add(Result(submission_id=1, example_id=1, verdict="ok"))
+        db.session.flush()
+        for row, sqlstate in [
+            (Enrollment(student_id=4, course_id=1), "23505"),
+            (Result(submission_id=1, example_id=1, verdict="ok"), "23505"),
+            (Grade(submission_id=1, teacher_id=2, mark=1, comment=""), "23514"),
+            (Grade(submission_id=1, teacher_id=2, mark=6, comment=""), "23514"),
+            (Submission(student_id=4, lab_id=1, status="invalid", code="x"), "23514"),
+            (Submission(student_id=4, lab_id=1, code=""), "23514"),
+            (Submission(student_id=4, lab_id=1, code="я"*8193), "23514"),
+            (Submission(student_id=4, lab_id=999, code="x"), "23503"),
+        ]:
+            with pytest.raises(IntegrityError) as error, db.session.begin_nested():
+                db.session.add(row)
+                db.session.flush()
+            assert error.value.orig.pgcode == sqlstate
+        with pytest.raises(IntegrityError) as error, db.session.begin_nested():
+            db.session.execute(db.delete(Submission).where(Submission.id == 1))
+        assert error.value.orig.pgcode == "23503"
+
+
+def test_seed_integrity(site, monkeypatch):
+    from app.seed import generate
+    monkeypatch.setenv("DEMO_PASSWORD", PASSWORD)
+    with site.app_context():
+        generate()
+        assert Submission.query.filter_by(synthetic=True).count() == 5000
+        assert Result.query.count() == 15000
+        assert Grade.query.count() == 5000
+        assert not db.session.scalar(db.select(db.func.count()).select_from(Result)
+            .join(Example).join(Submission, Submission.id == Result.submission_id)
+            .where(Example.lab_id != Submission.lab_id))
+        for row in db.session.execute(db.select(Submission.student_id, Course.id,
+                Grade.teacher_id, Course.teacher_id).select_from(Submission)
+                .join(Lab).join(Course).join(Grade, Grade.submission_id == Submission.id)
+                .distinct()):
+            student, course, grader, teacher = row
+            assert grader == teacher and db.session.get(User, grader).kind == "teacher"
+            assert db.session.get(User, student).kind == "student"
+            assert db.session.get(Enrollment, (student, course))

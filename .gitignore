@@ -11,6 +11,14 @@ __pycache__/
 *.log
 app/static/vendor/
 *.local.*
+# Локальные выгрузки PostgreSQL, включая экспорт DBeaver
+database_schema.sql
+*.dump
+*.backup
+*.sql.gz
+*.sql
+!sql/
+!sql/diagnostics.sql
 *.xml
 *.png
 *.zip

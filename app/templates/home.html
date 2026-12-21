@@ -17,5 +17,7 @@
 {% else %}
 {% for lab in c.labs %}<a class="line" href="/lab/{{lab.id}}">{{loop.index}}. {{lab.title}} ↗</a>{% else %}<p>Заданий пока нет.</p>{% endfor %}
 {% if kind!='student' %}<div class="rowline"><a href="/course/{{c.id}}/new">+ Работа</a><a href="/course/{{c.id}}/edit">Настройки</a></div>{% endif %}
-{% endif %}</article>{% else %}<p>Пока нет курсов. Откройте каталог.</p>{% endfor %}</div>
+{% endif %}</article>{% else %}
+{% if kind=='teacher' %}<p>Вам пока не назначены курсы. Создайте первый курс с помощью кнопки «Создать курс» или попросите администратора назначить существующий.</p>
+{% else %}<p>Пока нет курсов. Откройте каталог.</p>{% endif %}{% endfor %}</div>
 {% endblock %}

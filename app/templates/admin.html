@@ -1,4 +1,11 @@
 {% extends 'base.html' %}{% block content %}<h1>Участники</h1><p>Смена роли доступна до записи на курс, назначения курса или оценивания. Сохранение завершает сеансы пользователя.</p><article>
 {% for u in users %}<form class="rowline line" method="post" action="/admin/{{u.id}}">{{token()}}<strong>№ {{u.id}} · {{u.login}}</strong>
-{% if u.id!=user.id %}<select name="role" aria-label="Роль">{% for r in ('student','teacher','admin') %}<option value="{{r}}" {{'selected' if r==u.kind}}>{{labels[r]}}</option>{% endfor %}</select>
+{% if u.id!=user.id %}
+{% if reasons.get(u.id) %}
+<div><select disabled aria-label="Роль" aria-describedby="reason-{{u.id}}"><option>{{labels[u.kind]}}</option></select>
+<input type="hidden" name="role" value="{{u.kind}}">
+<p id="reason-{{u.id}}">Смена роли недоступна. Пользователь {{reasons[u.id]|join(', ')}}.</p></div>
+{% else %}
+<select name="role" aria-label="Роль">{% for r in ('student','teacher','admin') %}<option value="{{r}}" {{'selected' if r==u.kind}}>{{labels[r]}}</option>{% endfor %}</select>
+{% endif %}
 <label><input name="blocked" type="checkbox" {{'checked' if u.blocked}}> Блокировка</label><button class="light">Сохранить</button>{% else %}Текущий аккаунт{% endif %}</form>{% endfor %}</article>{% endblock %}

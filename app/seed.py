@@ -68,14 +68,16 @@ def generate():
         raise click.ClickException("Synthetic set already exists. Use clear-synthetic before regeneration.")
     students = [User.query.filter_by(login="student"+(str(i) if i else "")).one() for i in range(50)]
     labs = [Lab.query.join(Course).join(User).filter(
-        Lab.title == t, User.login == ("teacher" if i < 2 else "mentor")).order_by(Lab.id).first()
+        Lab.title == t, User.login == ("teacher" if i < 2 else "mentor")).order_by(
+            Lab.id).with_for_update(read=True, of=[Lab, Course]).first()
         for i, (t, *_rest) in enumerate(PROBLEMS)]
     if any(not user or user.kind != "student" for user in students):
         raise click.ClickException("Demo roles changed")
     if not all(labs) or any([(c.stdin, c.expected) for c in lab.cases] !=
                              [(v+"\n", a) for v, a in PROBLEMS[i][2]] for i, lab in enumerate(labs)):
         raise click.ClickException("Demo assignments changed")
-    enrolled = {(e.student_id, e.course_id) for e in Enrollment.query.all()}
+    enrolled = {(e.student_id, e.course_id) for e in Enrollment.query.filter(
+        Enrollment.course_id.in_({lab.course_id for lab in labs})).with_for_update(read=True)}
     if not all((u.id, lab.course_id) in enrolled for u in students for lab in labs):
         raise click.ClickException("Demo enrollments changed")
     base = now() - timedelta(days=60)
