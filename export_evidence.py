@@ -3,6 +3,7 @@ from pathlib import Path
 from datetime import datetime
 import shutil
 import sys
+import json
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parent
@@ -12,7 +13,7 @@ FILES = ["tests.xml", "counts.json", "catalog.png", "cabinet.png", "submission.p
 
 
 if '-TestsOnly' in sys.argv:
-    FILES = ['tests.xml', 'postman.json']
+    FILES = ['tests.xml', 'local.xml', 'postman.json', 'before.json', 'after.json', 'verified.json']
 
 
 def export():
@@ -45,6 +46,24 @@ def export():
                       "|---|---|---|", *entries])
     else:
         lines.append("Нет XML этого запуска.")
+    if '-TestsOnly' in sys.argv:
+        verified = folder / 'verified.json'
+        if verified.is_file():
+            lines.extend(["", "Проверка завершена. Порт БД — 127.0.0.1:55432.",
+                          "Счётчики и обычные сдачи с оценками совпали до и после перезапуска.",
+                          "Newman завершился с кодом 0."])
+        else:
+            lines.extend(["", "Полный цикл не подтверждён. Проверьте вывод команды."])
+        for stage in ('before', 'after'):
+            path = folder / (stage + '.json')
+            if path.exists():
+                state = json.loads(path.read_text(encoding="utf-8"))
+                lines.append(f"{stage} — всего {state['total']}, синтетических {state['synthetic']}, "
+                             f"остальных {state['regular']}.")
+        report = folder / 'postman.json'
+        if report.is_file():
+            data = json.loads(report.read_text(encoding="utf-8"))
+            lines.append(f"Newman — {data['passed']} из {len(data['executions'])}, ошибок {data['failures']}.")
     lines.extend(["", "Дополнительные материалы запуска", ""])
     lines.extend("- " + name for name in FILES[1:] if (folder / name).exists())
     (folder / "RESULTS.md").write_text("\n".join(lines), encoding="utf-8")
