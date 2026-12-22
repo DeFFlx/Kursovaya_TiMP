@@ -1,6 +1,7 @@
-"""Exercise the real local UI in Edge. Dedicated browser profile, no personal cookies."""
+"""Exercise the real local UI in Edge or Chromium. Dedicated browser profile, no personal cookies."""
 import json
 import os
+import sys
 import threading
 import time
 from pathlib import Path
@@ -92,7 +93,8 @@ if __name__ == "__main__":
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
         with sync_playwright() as pw:
-            browser = pw.chromium.launch(channel="msedge", headless=True, chromium_sandbox=True)
+            channel = None if sys.platform == "darwin" else "msedge"
+            browser = pw.chromium.launch(channel=channel, headless=True, chromium_sandbox=True)
             page = browser.new_page(ignore_https_errors=True, viewport={"width":1440,"height":1080})
             page.set_default_timeout(12000)
             capture(page)

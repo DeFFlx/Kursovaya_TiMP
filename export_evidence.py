@@ -27,7 +27,8 @@ def export():
         path = LOGS / name
         if path.is_file() and not path.is_symlink():
             shutil.copyfile(path, folder / name)
-    lines = ["# Протокол автоматических проверок", "", "Дата запуска по часам Windows — " +
+    system = "macOS" if sys.platform == "darwin" else "Windows"
+    lines = ["# Протокол автоматических проверок", "", f"Дата запуска по часам {system} — " +
              datetime.now().isoformat(timespec="seconds"), ""]
     if (folder / "tests.xml").is_file():
         cases = list(ET.parse(folder / "tests.xml").iter("testcase"))

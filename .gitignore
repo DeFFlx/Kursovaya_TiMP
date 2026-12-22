@@ -1,5 +1,8 @@
 .env
 .venv/
+.venv-macos/
+.DS_Store
+._*
 .run/
 logs/
 __pycache__/
