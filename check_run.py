@@ -50,15 +50,19 @@ def checkpoint(stage):
 
 
 def validate_reports(logs):
-    for filename, minimum in (("local.xml", 7), ("tests.xml", 30)):
+    for filename, minimum in (("local.xml", 9), ("tests.xml", 33)):
         suite = ET.parse(logs / filename)
         cases = list(suite.iter("testcase"))
         if len(cases) < minimum or any(c.find(t) is not None for c in cases
                                        for t in ("failure", "error", "skipped")):
             raise RuntimeError("Incomplete pytest run: " + filename)
+        names = {case.get("name") for case in cases}
+        if not {"test_phone_form", "test_phone_rejected_directly", "test_command"}.issubset(names):
+            raise RuntimeError("Missing registration or sandbox checks: " + filename)
         if filename == "tests.xml" and not {"test_worker", "test_competing_changes",
+                "test_register_phone", "test_isolation[network]",
                 "test_seed_integrity", "test_stats_scope", "test_login_rejections_and_unblock"
-                }.issubset({case.get("name") for case in cases}):
+                }.issubset(names):
             raise RuntimeError("Missing regression or worker test")
         print(filename, len(cases), "passed")
     report = json.loads((logs / "postman.json").read_text(encoding="utf-8"))

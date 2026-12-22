@@ -106,11 +106,14 @@ def register():
     if request.method == "POST":
         name = field("login", 32).lower()
         password = field("password", 128, strip=False)
-        phone = field("phone", 16, False)
         if not re.fullmatch("[a-z][a-z0-9_]{2,31}", name) or len(password) < 10:
             abort(400)
-        if phone and not re.fullmatch(r"\+?[0-9]{10,15}", phone):
-            abort(400)
+        phones = request.form.getlist("phone")
+        phone = phones[0] if phones else ""
+        if len(phones) > 1 or (phone and not re.fullmatch(r"\+7[0-9]{10}", phone)):
+            audit("http.400")
+            db.session.commit()
+            return page("login.html", register=True, phone_error=True), 400
         user = User(login=name, password_hash=hasher.hash(password),
                     role=Role.query.filter_by(name="student").one(),
                     phone=box().encrypt(phone.encode()).decode() if phone else None)

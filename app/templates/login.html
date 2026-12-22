@@ -5,6 +5,10 @@
 <form method="post">{{token()}}
 <label>Логин<input name="login" required maxlength="32" pattern="[A-Za-z][A-Za-z0-9_]{2,31}" autocomplete="username"></label>
 {% if register %}<p>3–32 символа. Начните с латинской буквы. Допускаются цифры и нижнее подчёркивание.</p>
-<label>Телефон (необязательно)<input name="phone" placeholder="+7…" pattern="[+]?[0-9]{10,15}"></label>{% endif %}
+<label>Телефон (необязательно)
+<input type="tel" name="phone" autocomplete="tel" placeholder="+79001234567"
+       pattern="\+7[0-9]{10}" title="Введите +7 и десять цифр без пробелов и дефисов"
+       aria-describedby="phone-hint"{% if phone_error %} aria-invalid="true"{% endif %}></label>
+<p id="phone-hint"{% if phone_error %} role="alert"{% endif %}>{% if phone_error %}Неверный формат телефона. {% endif %}Введите +7 и десять цифр без пробелов и дефисов или оставьте поле пустым.</p>{% endif %}
 <label>Пароль{{' · от 10 символов' if register}}<input type="password" name="password" required minlength="10" maxlength="128" autocomplete="{{'new-password' if register else 'current-password'}}"></label>
 <button>{{'Создать аккаунт студента' if register else 'Войти'}}</button></form></article>{% endblock %}

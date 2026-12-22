@@ -84,6 +84,20 @@ def test_register(site):
     assert get(c, "/lab/1").status_code == 200
 
 
+def test_register_phone(site):
+    c = site.test_client()
+    assert post(c, "/register", login="badphone", password=PASSWORD, phone="79001234567").status_code == 400
+    for login, form in (("absent", {}), ("empty", {"phone": ""}), ("valid", {"phone": "+79001234567"})):
+        assert post(c, "/register", login=login, password=PASSWORD, **form).status_code == 303
+    with site.app_context():
+        assert User.query.filter_by(login="badphone").first() is None
+        for login in ("absent", "empty"):
+            assert User.query.filter_by(login=login).one().phone is None
+        stored = User.query.filter_by(login="valid").one().phone
+        assert stored != "+79001234567"
+        assert box().decrypt(stored.encode()) == b"+79001234567"
+
+
 def test_session(site):
     c = client(site, "alice")
     old = c.get_cookie("lab52").value

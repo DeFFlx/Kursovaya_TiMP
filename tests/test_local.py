@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 import pytest
 from app import create_app, box, db
@@ -24,6 +25,36 @@ def test_headers(app):
     assert "frame-ancestors 'none'" in r.headers["Content-Security-Policy"]
 
 
+def test_phone_form(app):
+    html = app.test_client().get("/register", base_url="https://localhost").text
+    field = re.search(r'<input [^>]*name="phone"[^>]*>', html)[0]
+    assert 'type="tel"' in field and "required" not in field
+    assert r'pattern="\+7[0-9]{10}"' in field
+    assert 'aria-describedby="phone-hint"' in field and "десять цифр" in html
+
+
+def test_phone_rejected_directly(app, monkeypatch):
+    # Submit real HTTPS forms with CSRF, replacing only the database audit sink.
+    events = []
+    monkeypatch.setattr("app.routes.audit", events.append)
+    client = app.test_client()
+    origin = "https://localhost"
+    html = client.get("/register", base_url=origin).text
+    token = re.search('name="csrf_token" value="([^"]+)"', html)[1]
+    invalid = ["9001234567", "79001234567", "89001234567", "+19001234567",
+               "+7900123456", "+790012345678", "+790012345678901234",
+               "+7 9001234567", "+7900-1234567", "+790012345a", "+7１２３４５６７８９０",
+               "  ", " +79001234567", "+79001234567 ", "+79001234567\n",
+               "+79001234567\x00", ["+79001234567", "bad"]]
+    for value in invalid:
+        response = client.post("/register", base_url=origin, headers={"Referer": origin + "/"},
+                               data=dict(login="phonecheck", password="sample-password",
+                                         csrf_token=token, phone=value))
+        assert response.status_code == 400, repr(value)
+        assert "Неверный формат телефона" in response.text and 'role="alert"' in response.text
+    assert events == ["http.400"] * len(invalid)
+
+
 def test_crypto(app):
     secret = "sample-password"
     a, b = hasher.hash(secret), hasher.hash(secret)
@@ -35,7 +66,8 @@ def test_crypto(app):
 
 def test_command():
     args = command("example")
-    assert {"--network=none", "--read-only", "--cap-drop=ALL", "--memory=64m",
+    assert [a for a in args if a.startswith("--network")] == ["--network=none"]
+    assert {"--read-only", "--cap-drop=ALL", "--memory=64m",
             "--pids-limit=16", "--cpus=0.5", "--user", "65534:65534"} <= set(args)
     assert not set(args).intersection({"-v", "--mount", "--privileged", "--env"})
 
